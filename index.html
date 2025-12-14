@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>七哥职场进阶 | 内容工厂 V3.1</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'seven-gold': '#FFD700',
+                        'seven-gold-dark': '#FDB931',
+                        'seven-black': '#0a0a0a',
+                        'seven-dark-gray': '#1a1a1a',
+                        'seven-red': '#FF0000',
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans SC"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    boxShadow: {
+                        'glow': '0 0 20px rgba(255, 215, 0, 0.3)',
+                    },
+                    backgroundImage: {
+                        'gold-gradient': 'linear-gradient(180deg, #FFD700 20%, #FDB931 80%)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 全局样式补丁 */
+        .text-gradient-gold {
+            background: linear-gradient(180deg, #FFD700 20%, #FDB931 80%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0px 2px 4px rgba(0,0,0,0.5);
+        }
+        .stripe-warning {
+            background: repeating-linear-gradient(
+                45deg, #FFD700, #FFD700 10px, #000000 10px, #000000 20px
+            );
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-track { background: #111; }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+  </head>
+  <body class="bg-stone-900 text-white h-screen overflow-hidden selection:bg-seven-gold selection:text-black">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
