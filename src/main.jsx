@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react'
 import ReactDOM from 'react-dom/client'
 import html2canvas from 'html2canvas'
 
-// --- 图标组件 (保持你原有的设计) ---
+// --- 图标组件 ---
 const Icons = {
     Download: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>,
     Upload: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>,
@@ -19,11 +19,9 @@ const Icons = {
 
 function App() {
     // --- Global State ---
-    const [mode, setMode] = useState('cover'); // 'cover' | 'content'
+    const [mode, setMode] = useState('cover');
     const [isDownloading, setIsDownloading] = useState(false);
     const previewRef = useRef(null);
-    
-    // File input refs
     const coverFileInputRef = useRef(null);
     const contentFileInputRef = useRef(null);
 
@@ -38,13 +36,12 @@ function App() {
         authorName: "@七哥聊职场逆袭"
     });
 
-    // --- Content Page State (New Multi-page Structure) ---
+    // --- Content State ---
     const [activePageIndex, setActivePageIndex] = useState(0);
     const [pageTitle, setPageTitle] = useState("面试必备的10大问");
-    
-    // Content Background State
     const [contentBgImage, setContentBgImage] = useState(null);
     const [contentMaskOpacity, setContentMaskOpacity] = useState(0.85);
+    const [contentShowWarning, setContentShowWarning] = useState(true);
 
     const [contentPages, setContentPages] = useState([
         {
@@ -66,140 +63,99 @@ function App() {
         }
     ]);
 
-    // --- Handlers: Cover ---
-    const handleCoverChange = (field, value) => {
-        setCoverConfig(prev => ({ ...prev, [field]: value }));
-    };
-
-    const handleCoverImageUpload = (e) => {
+    // --- Handlers ---
+    const handleCoverChange = (field, value) => setCoverConfig(prev => ({ ...prev, [field]: value }));
+    
+    const handleImageUpload = (e, setFn) => {
         const file = e.target.files[0];
         if (file) {
             const reader = new FileReader();
-            reader.onload = (ev) => {
-                setCoverConfig(prev => ({ ...prev, bgImage: ev.target.result }));
-            };
+            reader.onload = (ev) => setFn(prev => typeof prev === 'object' && prev !== null ? {...prev, bgImage: ev.target.result} : ev.target.result);
             reader.readAsDataURL(file);
         }
     };
 
-    // --- Handlers: Content Background ---
-    const handleContentImageUpload = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                setContentBgImage(ev.target.result);
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-
-    // --- Handlers: Content Pages ---
     const handleAddPage = () => {
-        const newId = Date.now();
-        const newPage = { id: newId, sections: [] };
+        const newPage = { id: Date.now(), sections: [] };
         setContentPages([...contentPages, newPage]);
         setActivePageIndex(contentPages.length);
     };
-
     const handleRemovePage = () => {
-        if (contentPages.length <= 1) {
-            alert("至少保留一页");
-            return;
-        }
+        if (contentPages.length <= 1) return alert("至少保留一页");
         const newPages = contentPages.filter((_, idx) => idx !== activePageIndex);
         setContentPages(newPages);
-        if (activePageIndex >= newPages.length) {
-            setActivePageIndex(newPages.length - 1);
-        }
+        if (activePageIndex >= newPages.length) setActivePageIndex(newPages.length - 1);
     };
-
     const handlePrevPage = () => setActivePageIndex(prev => Math.max(0, prev - 1));
     const handleNextPage = () => setActivePageIndex(prev => Math.min(contentPages.length - 1, prev + 1));
 
     const updateSection = (id, field, value) => {
         const updatedPages = [...contentPages];
-        const activePage = updatedPages[activePageIndex];
-        activePage.sections = activePage.sections.map(s => s.id === id ? { ...s, [field]: value } : s);
+        updatedPages[activePageIndex].sections = updatedPages[activePageIndex].sections.map(s => s.id === id ? { ...s, [field]: value } : s);
         setContentPages(updatedPages);
     };
-
     const addSection = () => {
         const updatedPages = [...contentPages];
-        const activePage = updatedPages[activePageIndex];
-        const newId = Date.now();
-        const newSection = { id: newId, heading: `新标题...`, badge: "💡 提示", content: "输入内容..." };
-        activePage.sections.push(newSection);
+        updatedPages[activePageIndex].sections.push({ id: Date.now(), heading: `新标题...`, badge: "💡 提示", content: "输入内容..." });
         setContentPages(updatedPages);
     };
-
     const removeSection = (id) => {
         const updatedPages = [...contentPages];
-        const activePage = updatedPages[activePageIndex];
-        activePage.sections = activePage.sections.filter(s => s.id !== id);
+        updatedPages[activePageIndex].sections = updatedPages[activePageIndex].sections.filter(s => s.id !== id);
         setContentPages(updatedPages);
     };
 
-    // --- Share Handler ---
     const handleShare = () => {
-        const btn = document.getElementById('share-btn-text');
-        const originalText = btn.innerText;
         try {
             navigator.clipboard.writeText(window.location.href);
+            const btn = document.getElementById('share-btn-text');
+            const original = btn.innerText;
             btn.innerText = "已复制";
-            setTimeout(() => btn.innerText = originalText, 2000);
-        } catch(e) {
-            alert("分享链接已准备好！");
-        }
+            setTimeout(() => btn.innerText = original, 2000);
+        } catch(e) { alert("地址已复制"); }
     };
 
-    // --- Export ---
+    // --- 核心修复：下载功能 V3.6 ---
     const handleDownload = async () => {
         if (!previewRef.current) return;
         setIsDownloading(true);
         try {
-            await new Promise(r => setTimeout(r, 100));
+            // 给浏览器一点渲染时间
+            await new Promise(r => setTimeout(r, 300));
+            
             const canvas = await html2canvas(previewRef.current, {
                 useCORS: true,
-                scale: 2,
-                backgroundColor: '#000000',
+                scale: 2, // 2倍高清
+                backgroundColor: '#000000', // 强制黑底
+                scrollX: 0,
+                scrollY: 0,
+                letterRendering: 1,
+                // 关键修复：克隆节点时移除渐变文字，改为纯金颜色，防止html2canvas渲染空白
+                onclone: (clonedDoc) => {
+                    const gradientTexts = clonedDoc.querySelectorAll('.text-gradient-gold');
+                    gradientTexts.forEach(el => {
+                        el.style.background = 'none';
+                        el.style.webkitTextFillColor = 'initial';
+                        el.style.color = '#FFD700';
+                    });
+                }
             });
+
             const link = document.createElement('a');
-            const fileName = mode === 'cover' 
-                ? `七哥封面.png` 
-                : `七哥内页_P${activePageIndex + 1}.png`;
-            link.download = fileName;
+            link.download = `七哥${mode === 'cover' ? '封面' : `内页_P${activePageIndex+1}`}_${Date.now()}.png`;
             link.href = canvas.toDataURL('image/png');
             link.click();
         } catch (err) {
-            console.error("Export failed", err);
-            alert("导出失败，请重试");
+            console.error("Export error", err);
+            alert("导出失败，请尝试刷新页面");
         } finally {
             setIsDownloading(false);
         }
     };
 
-    // --- Components ---
-    const ModeSwitcher = () => (
-        <div className="flex bg-black p-1 rounded-lg border border-[#333] mb-6">
-            <button 
-                onClick={() => setMode('cover')}
-                className={`flex-1 py-2 text-sm font-bold flex items-center justify-center gap-2 rounded transition-all ${mode === 'cover' ? 'bg-seven-gold text-black shadow-glow' : 'text-gray-400 hover:text-white'}`}
-            >
-                <Icons.Layers /> 封面模式
-            </button>
-            <button 
-                onClick={() => setMode('content')}
-                className={`flex-1 py-2 text-sm font-bold flex items-center justify-center gap-2 rounded transition-all ${mode === 'content' ? 'bg-seven-gold text-black shadow-glow' : 'text-gray-400 hover:text-white'}`}
-            >
-                <Icons.FileText /> 内页模式
-            </button>
-        </div>
-    );
-
     // --- Render ---
     return (
-        <div className="flex flex-col md:flex-row h-screen max-w-[1600px] mx-auto">
+        <div className="flex flex-col md:flex-row h-screen max-w-[1600px] mx-auto bg-[#111] text-white font-sans">
             
             {/* LEFT PANEL: CONTROLS */}
             <div className="w-full md:w-[450px] bg-[#1a1a1a] border-r border-[#333] flex flex-col p-6 overflow-y-auto z-20 shadow-2xl">
@@ -207,269 +163,143 @@ function App() {
                     <div className="flex justify-between items-center">
                         <h1 className="text-xl font-black text-seven-gold flex items-center gap-2">
                             七哥内容工厂
-                            <span className="text-[10px] bg-[#333] text-gray-400 px-2 py-0.5 rounded border border-[#444]">V3.1 Pro</span>
+                            <span className="text-[10px] bg-[#333] text-gray-400 px-2 py-0.5 rounded border border-[#444]">V3.6 完美版</span>
                         </h1>
-                        <button 
-                            onClick={handleShare}
-                            className="text-xs flex items-center gap-1 bg-[#222] hover:bg-seven-gold hover:text-black text-seven-gold px-3 py-1.5 rounded-full transition-all border border-seven-gold/30 group"
-                            title="分享给朋友"
-                        >
+                        <button onClick={handleShare} className="text-xs flex items-center gap-1 bg-[#222] hover:bg-seven-gold hover:text-black text-seven-gold px-3 py-1.5 rounded-full transition-all border border-seven-gold/30 group">
                             <Icons.Share /> <span id="share-btn-text" className="font-bold">分享</span>
                         </button>
                     </div>
-                    <ModeSwitcher />
+                    
+                    <div className="flex bg-black p-1 rounded-lg border border-[#333]">
+                        <button onClick={() => setMode('cover')} className={`flex-1 py-2 text-sm font-bold flex items-center justify-center gap-2 rounded transition-all ${mode === 'cover' ? 'bg-seven-gold text-black shadow-glow' : 'text-gray-400 hover:text-white'}`}>
+                            <Icons.Layers /> 封面模式
+                        </button>
+                        <button onClick={() => setMode('content')} className={`flex-1 py-2 text-sm font-bold flex items-center justify-center gap-2 rounded transition-all ${mode === 'content' ? 'bg-seven-gold text-black shadow-glow' : 'text-gray-400 hover:text-white'}`}>
+                            <Icons.FileText /> 内页模式
+                        </button>
+                    </div>
                 </header>
 
-                {/* COVER CONTROLS */}
-                {mode === 'cover' && (
-                    <div className="space-y-6 flex-1 animate-fade-in">
-                        <div className="space-y-2">
-                            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">主标题 (支持换行)</label>
-                            <textarea 
-                                value={coverConfig.title}
-                                onChange={(e) => handleCoverChange('title', e.target.value)}
-                                className="w-full bg-[#000] border border-[#333] rounded p-3 text-seven-gold font-bold text-lg focus:outline-none focus:border-seven-gold transition h-28 leading-tight resize-none"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">副标题</label>
-                            <input 
-                                type="text"
-                                value={coverConfig.subtitle}
-                                onChange={(e) => handleCoverChange('subtitle', e.target.value)}
-                                className="w-full bg-[#000] border border-[#333] rounded p-3 text-white focus:outline-none focus:border-seven-gold transition"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">标签</label>
+                {/* INPUTS AREA */}
+                <div className="flex-1 space-y-6 animate-fade-in">
+                    {mode === 'cover' ? (
+                        <>
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">主标题</label>
+                                <textarea value={coverConfig.title} onChange={e => handleCoverChange('title', e.target.value)} className="w-full bg-[#000] border border-[#333] rounded p-3 text-seven-gold font-bold text-lg focus:outline-none focus:border-seven-gold transition h-28 leading-tight resize-none" />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">副标题</label>
+                                <input value={coverConfig.subtitle} onChange={e => handleCoverChange('subtitle', e.target.value)} className="w-full bg-[#000] border border-[#333] rounded p-3 text-white focus:outline-none focus:border-seven-gold transition" />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">标签</label>
+                                <div className="flex gap-2">
+                                    <input value={coverConfig.tag} onChange={(e) => handleCoverChange('tag', e.target.value)} className="flex-1 bg-[#000] border border-[#333] rounded p-3 text-white focus:outline-none focus:border-seven-gold transition" />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">背景图</label>
+                                <div onClick={() => coverFileInputRef.current.click()} className="border-2 border-dashed border-[#333] rounded-lg p-4 cursor-pointer hover:border-seven-gold hover:bg-[#222] transition group text-center">
+                                    <input type="file" ref={coverFileInputRef} className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e, setCoverConfig)} />
+                                    <span className="text-xs text-gray-500 group-hover:text-seven-gold">{coverConfig.bgImage ? "点击更换图片" : "上传背景图"}</span>
+                                </div>
+                                <div className="flex items-center gap-2 pt-1">
+                                    <span className="text-[10px] text-gray-500">遮罩浓度</span>
+                                    <input type="range" min="0" max="0.95" step="0.05" value={coverConfig.maskOpacity} onChange={e => handleCoverChange('maskOpacity', parseFloat(e.target.value))} className="flex-1 h-1 bg-[#333] rounded-lg cursor-pointer accent-seven-gold" />
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <input type="checkbox" id="warningToggle" checked={coverConfig.showWarning} onChange={e => handleCoverChange('showWarning', e.target.checked)} className="accent-seven-gold w-4 h-4" />
+                                <label htmlFor="warningToggle" className="text-xs text-gray-300 cursor-pointer">显示黑黄警示带</label>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <div className="flex items-center justify-between bg-black p-2 rounded border border-[#333]">
+                                <button onClick={handlePrevPage} disabled={activePageIndex === 0} className="p-1 hover:text-seven-gold disabled:opacity-30"><Icons.ChevronLeft /></button>
+                                <div className="text-xs font-bold text-seven-gold">P{activePageIndex + 1} <span className="text-gray-600">/ {contentPages.length}</span></div>
+                                <button onClick={handleNextPage} disabled={activePageIndex === contentPages.length - 1} className="p-1 hover:text-seven-gold disabled:opacity-30"><Icons.ChevronRight /></button>
+                            </div>
                             <div className="flex gap-2">
-                                <input 
-                                    type="text"
-                                    value={coverConfig.tag}
-                                    onChange={(e) => handleCoverChange('tag', e.target.value)}
-                                    className="flex-1 bg-[#000] border border-[#333] rounded p-3 text-white focus:outline-none focus:border-seven-gold transition"
-                                />
+                                <button onClick={handleAddPage} className="flex-1 bg-[#222] hover:bg-[#333] text-xs py-2 rounded text-gray-300 border border-[#333] flex items-center justify-center gap-1 transition"><Icons.Plus /> 新增页</button>
+                                <button onClick={handleRemovePage} className="px-3 bg-[#222] hover:bg-red-900/50 hover:text-red-500 text-xs py-2 rounded text-gray-500 border border-[#333] transition"><Icons.Trash /></button>
                             </div>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">背景图</label>
-                            <div 
-                                onClick={() => coverFileInputRef.current.click()}
-                                className="border-2 border-dashed border-[#333] rounded-lg p-4 cursor-pointer hover:border-seven-gold hover:bg-[#222] transition group text-center"
-                            >
-                                <input type="file" ref={coverFileInputRef} className="hidden" accept="image/*" onChange={handleCoverImageUpload} />
-                                <div className="flex flex-col items-center justify-center text-gray-500 group-hover:text-seven-gold">
-                                    <Icons.Upload />
-                                    <span className="text-xs mt-1">{coverConfig.bgImage ? "点击更换图片" : "上传背景图"}</span>
+
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">页面大标题</label>
+                                <input value={pageTitle} onChange={e => setPageTitle(e.target.value)} className="w-full bg-[#000] border border-[#333] rounded p-3 text-seven-gold font-bold text-lg focus:outline-none focus:border-seven-gold transition" />
+                            </div>
+
+                            <div className="flex-1 overflow-y-auto space-y-4 pr-1 custom-scrollbar max-h-[250px]">
+                                <div className="flex justify-between items-end sticky top-0 bg-[#1a1a1a] pb-2 z-10">
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">内容板块</label>
+                                    <button onClick={addSection} className="text-xs bg-[#333] hover:bg-seven-gold hover:text-black px-2 py-1 rounded flex items-center gap-1 transition"><Icons.Plus /> 添加</button>
                                 </div>
-                            </div>
-                            <div className="flex items-center gap-2 pt-1">
-                                <span className="text-[10px] text-gray-500">遮罩浓度</span>
-                                <input 
-                                    type="range" 
-                                    min="0" 
-                                    max="0.95" 
-                                    step="0.05"
-                                    value={coverConfig.maskOpacity} 
-                                    onChange={(e) => handleCoverChange('maskOpacity', parseFloat(e.target.value))}
-                                    className="flex-1 h-1 bg-[#333] rounded-lg appearance-none cursor-pointer accent-seven-gold"
-                                />
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <input 
-                                type="checkbox" 
-                                id="warningToggle"
-                                checked={coverConfig.showWarning}
-                                onChange={(e) => handleCoverChange('showWarning', e.target.checked)}
-                                className="accent-seven-gold w-4 h-4"
-                            />
-                            <label htmlFor="warningToggle" className="text-xs text-gray-300 cursor-pointer">显示黑黄警示带</label>
-                        </div>
-                    </div>
-                )}
-
-                {/* CONTENT CONTROLS (PAGINATION ENABLED) */}
-                {mode === 'content' && (
-                    <div className="flex flex-col h-full">
-                        {/* Page Switcher */}
-                        <div className="flex items-center justify-between mb-4 bg-black p-2 rounded border border-[#333]">
-                            <button 
-                                onClick={handlePrevPage}
-                                disabled={activePageIndex === 0}
-                                className="p-1 hover:text-seven-gold disabled:opacity-30 transition"
-                            >
-                                <Icons.ChevronLeft />
-                            </button>
-                            <div className="text-xs font-bold text-seven-gold">
-                                第 {activePageIndex + 1} 页 <span className="text-gray-600">/ 共 {contentPages.length} 页</span>
-                            </div>
-                            <button 
-                                onClick={handleNextPage}
-                                disabled={activePageIndex === contentPages.length - 1}
-                                className="p-1 hover:text-seven-gold disabled:opacity-30 transition"
-                            >
-                                <Icons.ChevronRight />
-                            </button>
-                        </div>
-
-                        <div className="flex gap-2 mb-6">
-                            <button 
-                                onClick={handleAddPage} 
-                                className="flex-1 bg-[#222] hover:bg-[#333] text-xs py-2 rounded text-gray-300 border border-[#333] flex items-center justify-center gap-1 transition"
-                            >
-                                <Icons.Plus /> 新增一页
-                            </button>
-                            <button 
-                                onClick={handleRemovePage}
-                                className="px-3 bg-[#222] hover:bg-red-900/50 hover:text-red-500 text-xs py-2 rounded text-gray-500 border border-[#333] transition"
-                                title="删除当前页"
-                            >
-                                <Icons.Trash />
-                            </button>
-                        </div>
-
-                        {/* Global Page Title */}
-                        <div className="space-y-2 mb-4">
-                            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">全书顶部大标题 (通用)</label>
-                            <input 
-                                value={pageTitle}
-                                onChange={(e) => setPageTitle(e.target.value)}
-                                className="w-full bg-[#000] border border-[#333] rounded p-3 text-seven-gold font-bold text-lg focus:outline-none focus:border-seven-gold transition"
-                            />
-                        </div>
-
-                        {/* Content Background Upload */}
-                        <div className="space-y-2 mb-6 border-b border-[#333] pb-6">
-                            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">内页统一背景 (可选)</label>
-                            <div 
-                                onClick={() => contentFileInputRef.current.click()}
-                                className="border-2 border-dashed border-[#333] rounded-lg p-3 cursor-pointer hover:border-seven-gold hover:bg-[#222] transition group text-center"
-                            >
-                                <input type="file" ref={contentFileInputRef} className="hidden" accept="image/*" onChange={handleContentImageUpload} />
-                                <div className="flex items-center justify-center gap-2 text-gray-500 group-hover:text-seven-gold">
-                                    <Icons.Upload />
-                                    <span className="text-xs">{contentBgImage ? "更换图片" : "上传背景"}</span>
-                                </div>
-                            </div>
-                            {contentBgImage && (
-                                <div className="flex items-center gap-2 pt-2">
-                                    <span className="text-[10px] text-gray-500">背景遮罩浓度</span>
-                                    <input 
-                                        type="range" 
-                                        min="0" 
-                                        max="0.95" 
-                                        step="0.05"
-                                        value={contentMaskOpacity} 
-                                        onChange={(e) => setContentMaskOpacity(parseFloat(e.target.value))}
-                                        className="flex-1 h-1 bg-[#333] rounded-lg appearance-none cursor-pointer accent-seven-gold"
-                                    />
-                                    <span className="text-[10px] text-gray-500 w-8 text-right">{(contentMaskOpacity * 100).toFixed(0)}%</span>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Sections List for Current Page */}
-                        <div className="flex-1 overflow-y-auto space-y-4 pr-1 custom-scrollbar">
-                            <div className="flex justify-between items-end sticky top-0 bg-[#1a1a1a] pb-2 z-10">
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">本页内容板块</label>
-                                <button onClick={addSection} className="text-xs bg-[#333] hover:bg-seven-gold hover:text-black px-2 py-1 rounded flex items-center gap-1 transition">
-                                    <Icons.Plus /> 添加
-                                </button>
+                                {contentPages[activePageIndex].sections.map((section) => (
+                                    <div key={section.id} className="bg-black/50 border border-[#333] rounded-lg p-3 space-y-3 relative group">
+                                        <button onClick={() => removeSection(section.id)} className="absolute top-2 right-2 text-gray-600 hover:text-red-500 opacity-0 group-hover:opacity-100 transition"><Icons.Trash /></button>
+                                        <input value={section.heading} onChange={e => updateSection(section.id, 'heading', e.target.value)} className="w-full bg-transparent border-b border-[#333] focus:border-seven-gold text-sm font-bold text-white outline-none pb-1" />
+                                        <div className="flex gap-2 items-center">
+                                            <span className="text-[10px] text-gray-500">标签</span>
+                                            <input value={section.badge} onChange={e => updateSection(section.id, 'badge', e.target.value)} className="w-24 bg-[#222] rounded px-2 py-1 text-xs text-seven-gold border border-[#333] outline-none" />
+                                        </div>
+                                        <textarea value={section.content} onChange={e => updateSection(section.id, 'content', e.target.value)} className="w-full bg-[#111] rounded p-2 text-xs text-gray-300 border border-transparent focus:border-[#333] outline-none resize-y min-h-[80px]" />
+                                    </div>
+                                ))}
                             </div>
                             
-                            {contentPages[activePageIndex].sections.length === 0 && (
-                                <div className="text-center py-8 text-gray-600 text-xs border border-dashed border-[#333] rounded">
-                                    本页暂无内容，请添加板块
+                            <div className="pt-4 border-t border-[#333] space-y-3">
+                                <div className="flex items-center gap-2">
+                                    <input type="checkbox" id="contentWarningToggle" checked={contentShowWarning} onChange={e => setContentShowWarning(e.target.checked)} className="accent-seven-gold w-4 h-4" />
+                                    <label htmlFor="contentWarningToggle" className="text-xs text-gray-300 cursor-pointer">显示黑黄警示带</label>
                                 </div>
-                            )}
-
-                            {contentPages[activePageIndex].sections.map((section, idx) => (
-                                <div key={section.id} className="bg-black/50 border border-[#333] rounded-lg p-3 space-y-3 relative group animate-fade-in">
-                                    <button 
-                                        onClick={() => removeSection(section.id)}
-                                        className="absolute top-2 right-2 text-gray-600 hover:text-red-500 opacity-0 group-hover:opacity-100 transition"
-                                    >
-                                        <Icons.Trash />
-                                    </button>
-                                    
-                                    <div className="flex gap-2">
-                                        <input 
-                                            value={section.heading}
-                                            onChange={(e) => updateSection(section.id, 'heading', e.target.value)}
-                                            className="flex-1 bg-transparent border-b border-[#333] focus:border-seven-gold text-sm font-bold text-white outline-none pb-1"
-                                            placeholder="标题 (如: 1. 问题...)"
-                                        />
-                                    </div>
-                                    <div className="flex gap-2 items-center">
-                                         <span className="text-[10px] text-gray-500">标签:</span>
-                                         <input 
-                                            value={section.badge}
-                                            onChange={(e) => updateSection(section.id, 'badge', e.target.value)}
-                                            className="w-24 bg-[#222] rounded px-2 py-1 text-xs text-seven-gold border border-[#333] outline-none"
-                                            placeholder="考察点"
-                                        />
-                                    </div>
-                                    <textarea 
-                                        value={section.content}
-                                        onChange={(e) => updateSection(section.id, 'content', e.target.value)}
-                                        className="w-full bg-[#111] rounded p-2 text-xs text-gray-300 border border-transparent focus:border-[#333] outline-none resize-y min-h-[80px]"
-                                        placeholder="正文内容..."
-                                    />
+                                <div onClick={() => contentFileInputRef.current.click()} className="flex items-center justify-between text-xs text-gray-500 cursor-pointer hover:text-seven-gold">
+                                    <span>内页背景图: {contentBgImage ? '已设置' : '默认'}</span>
+                                    <Icons.Upload />
+                                    <input type="file" ref={contentFileInputRef} className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e, setContentBgImage)} />
                                 </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                                {contentBgImage && <input type="range" min="0" max="0.95" step="0.05" value={contentMaskOpacity} onChange={e => setContentMaskOpacity(parseFloat(e.target.value))} className="w-full h-1 bg-[#333] rounded-lg accent-seven-gold" />}
+                            </div>
+                        </>
+                    )}
+                </div>
 
-                {/* Action Button */}
-                <div className="mt-4 pt-4 border-t border-[#333] shrink-0">
-                    <button 
-                        onClick={handleDownload}
-                        disabled={isDownloading}
-                        className="w-full bg-seven-gold text-black font-black text-lg py-4 rounded hover:bg-[#ffe033] hover:shadow-glow transition transform active:scale-[0.98] flex items-center justify-center gap-2 uppercase tracking-wide"
-                    >
-                        {isDownloading ? '生成中...' : (
-                            <>
-                                <Icons.Download />
-                                下载当前{mode === 'cover' ? '封面' : `第 ${activePageIndex + 1} 页`}
-                            </>
-                        )}
+                <div className="mt-4 pt-4 border-t border-[#333]">
+                    <button onClick={handleDownload} disabled={isDownloading} className="w-full bg-seven-gold text-black font-black text-lg py-4 rounded hover:bg-[#ffe033] hover:shadow-glow transition transform active:scale-[0.98] flex items-center justify-center gap-2 uppercase tracking-wide">
+                        {isDownloading ? '生成中...' : <><Icons.Download /> 下载图片</>}
                     </button>
                 </div>
             </div>
 
             {/* RIGHT PANEL: PREVIEW */}
             <div className="flex-1 bg-[#0a0a0a] flex items-center justify-center p-8 overflow-hidden relative">
-                {/* Dot Pattern Background */}
                 <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(#333 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
 
-                {/* CANVAS AREA */}
+                {/* PREVIEW CONTAINER */}
                 <div 
                     ref={previewRef}
-                    className="relative shadow-2xl overflow-hidden bg-seven-black flex-shrink-0"
-                    style={{ 
-                        width: '540px', 
-                        height: '720px',
-                    }}
+                    className="preview-safe-area relative shadow-2xl overflow-hidden bg-seven-black flex-shrink-0"
+                    style={{ width: '540px', height: '720px' }}
                 >
-                    {/* --- COVER RENDER --- */}
+                    {/* --- GLOBAL DECORATION (Absolute z-30) --- */}
+                    {((mode === 'cover' && coverConfig.showWarning) || (mode === 'content' && contentShowWarning)) && (
+                        <div className="absolute top-0 right-0 w-32 h-32 overflow-hidden z-30 pointer-events-none">
+                            <div className="stripe-warning absolute top-8 -right-8 w-48 h-8 transform rotate-45 shadow-lg border-y-2 border-white/20"></div>
+                        </div>
+                    )}
+
+                    {/* COVER RENDER */}
                     {mode === 'cover' && (
-                        <>
-                            <div className="absolute inset-0 bg-gray-900">
-                                {coverConfig.bgImage ? (
-                                    <img src={coverConfig.bgImage} className="w-full h-full object-cover" />
-                                ) : (
-                                    <div className="w-full h-full bg-gradient-to-br from-gray-900 via-black to-gray-800"></div>
-                                )}
+                        <div className="absolute inset-0 flex flex-col p-8 z-20">
+                            {/* BG Layers */}
+                            <div className="absolute inset-0 bg-gray-900 z-0">
+                                {coverConfig.bgImage ? <img src={coverConfig.bgImage} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-gradient-to-br from-gray-900 via-black to-gray-800"></div>}
                             </div>
-                            <div className="absolute inset-0 bg-black transition-opacity duration-300" style={{ opacity: coverConfig.maskOpacity }}></div>
-                            {coverConfig.showWarning && (
-                                <div className="absolute top-0 right-0 w-32 h-32 overflow-hidden z-10">
-                                    <div className="stripe-warning absolute top-8 -right-8 w-48 h-8 transform rotate-45 shadow-lg border-y-2 border-white/20"></div>
-                                </div>
-                            )}
-                            <div className="absolute inset-0 p-8 flex flex-col justify-between z-20">
+                            <div className="absolute inset-0 bg-black transition-opacity duration-300 z-0" style={{ opacity: coverConfig.maskOpacity }}></div>
+                            
+                            {/* Content */}
+                            <div className="relative z-20 flex flex-col h-full justify-between">
                                 <div className="flex items-start">
                                     <div className="bg-seven-red text-white font-black text-lg px-3 py-1 skew-x-[-10deg] shadow-lg border-2 border-white/10 inline-block">
                                         <div className="skew-x-[10deg] flex items-center gap-1"><Icons.Zap />{coverConfig.tag}</div>
@@ -494,32 +324,17 @@ function App() {
                                     </div>
                                 </div>
                             </div>
-                        </>
+                        </div>
                     )}
 
-                    {/* --- CONTENT RENDER (MULTI-PAGE AWARE + BG IMAGE) --- */}
+                    {/* CONTENT RENDER */}
                     {mode === 'content' && (
                         <div className="absolute inset-0 flex flex-col p-8 z-20">
-                            {/* Layer 1: Base Background */}
+                            {/* BG Layers */}
                             <div className="absolute inset-0 bg-[#0f0f0f] z-0"></div>
-
-                            {/* Layer 2: User Image */}
-                            {contentBgImage && (
-                                <div className="absolute inset-0 z-0">
-                                    <img src={contentBgImage} className="w-full h-full object-cover" />
-                                </div>
-                            )}
-
-                            {/* Layer 3: Dark Mask (Opacity Controlled) */}
-                            {contentBgImage && (
-                                <div 
-                                    className="absolute inset-0 bg-[#0a0a0a] z-0 transition-opacity duration-300"
-                                    style={{ opacity: contentMaskOpacity }}
-                                ></div>
-                            )}
-
-                            {/* Layer 4: Texture Overlay (Always on top of background) */}
-                            <div className="absolute inset-0 opacity-[0.05] z-0 pointer-events-none" style={{ backgroundImage: 'linear-gradient(45deg, #333 25%, transparent 25%, transparent 75%, #333 75%, #333), linear-gradient(45deg, #333 25%, transparent 25%, transparent 75%, #333 75%, #333)', backgroundSize: '20px 20px', backgroundPosition: '0 0, 10px 10px' }}></div>
+                            {contentBgImage && <div className="absolute inset-0 z-0"><img src={contentBgImage} className="w-full h-full object-cover" /></div>}
+                            {contentBgImage && <div className="absolute inset-0 bg-[#0a0a0a] z-0 transition-opacity duration-300" style={{ opacity: contentMaskOpacity }}></div>}
+                            <div className="absolute inset-0 opacity-[0.05] z-0 pointer-events-none" style={{ backgroundImage: 'linear-gradient(45deg, #333 25%, transparent 25%, transparent 75%, #333 75%, #333), linear-gradient(45deg, #333 25%, transparent 25%, transparent 75%, #333 75%, #333)', backgroundSize: '20px 20px' }}></div>
 
                             {/* Header */}
                             <div className="text-center pb-6 border-b border-white/10 mb-6 relative z-10">
@@ -527,28 +342,25 @@ function App() {
                                 <div className="w-16 h-1 bg-seven-gold mx-auto mt-3 rounded-full shadow-glow"></div>
                             </div>
 
-                            {/* Sections (Current Page Only) */}
+                            {/* Sections */}
                             <div className="flex-1 space-y-8 relative z-10 overflow-hidden">
                                 {contentPages[activePageIndex].sections.map((section) => (
                                     <div key={section.id} className="group">
-                                        <h3 className="text-2xl font-bold text-white mb-3 leading-snug">
-                                            {section.heading}
-                                        </h3>
-                                        
+                                        <h3 className="text-2xl font-bold text-white mb-3 leading-snug">{section.heading}</h3>
                                         <div className="h-[2px] w-full bg-gradient-to-r from-seven-gold to-transparent mb-4 opacity-70"></div>
-
-                                        <div className="flex gap-3">
-                                            <div className="w-1 bg-gray-800 rounded-full flex-shrink-0 relative overflow-hidden">
+                                        
+                                        <div className="flex items-stretch">
+                                            <div className="w-1 bg-gray-800 rounded-full flex-shrink-0 relative overflow-hidden mr-3 mt-1">
                                                 <div className="absolute top-0 left-0 w-full h-1/2 bg-seven-gold opacity-50"></div>
                                             </div>
                                             
-                                            <div className="flex-1">
+                                            <div className="flex-1 flex flex-col items-start">
                                                 <div className="mb-2">
-                                                    <span className="inline-block bg-[#222] text-seven-gold border border-seven-gold/30 px-2 py-0.5 rounded text-xs font-bold tracking-wider uppercase">
+                                                    <span className="inline-flex items-center justify-center px-2 py-1 bg-[#222] border border-seven-gold/50 rounded text-[10px] font-bold tracking-wider uppercase text-seven-gold leading-none shadow-sm">
                                                         {section.badge}
                                                     </span>
                                                 </div>
-                                                <p className="text-gray-300 text-lg leading-relaxed font-medium whitespace-pre-wrap">
+                                                <p className="text-gray-300 text-lg leading-relaxed font-medium whitespace-pre-wrap block">
                                                     {section.content}
                                                 </p>
                                             </div>
@@ -557,26 +369,16 @@ function App() {
                                 ))}
                             </div>
 
-                            {/* Footer (With Pagination Logic) */}
+                            {/* Footer */}
                             <div className="mt-auto pt-3 border-t border-white/10 flex justify-between items-center text-xs text-gray-600 relative z-10 font-mono tracking-wider">
-                                <div className="flex items-center gap-1.5 opacity-60">
-                                    <div className="w-1.5 h-1.5 bg-seven-gold rounded-full"></div>
-                                    RISE FROM THE ASHES
-                                </div>
-                                
-                                {/* Pagination Indicator */}
-                                <div className="text-seven-gold/50 font-bold">
-                                    {String(activePageIndex + 1).padStart(2, '0')} / {String(contentPages.length).padStart(2, '0')}
-                                </div>
-
-                                <div className="opacity-40 scale-90 origin-right">
-                                    {coverConfig.authorName}
-                                </div>
+                                <div className="flex items-center gap-1.5 opacity-60"><div className="w-1.5 h-1.5 bg-seven-gold rounded-full"></div>RISE FROM THE ASHES</div>
+                                <div className="text-seven-gold/50 font-bold">{String(activePageIndex + 1).padStart(2, '0')} / {String(contentPages.length).padStart(2, '0')}</div>
+                                <div className="opacity-40 scale-90 origin-right">{coverConfig.authorName}</div>
                             </div>
                         </div>
                     )}
 
-                    {/* Global Particle Overlay */}
+                    {/* Particle Overlay */}
                     <div className="absolute inset-0 pointer-events-none z-0 mix-blend-overlay opacity-20">
                         <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-seven-gold/20 to-transparent"></div>
                         <div className="absolute bottom-0 right-0 w-64 h-64 bg-seven-red blur-[120px] rounded-full opacity-40"></div>
@@ -587,8 +389,4 @@ function App() {
     );
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-    <React.StrictMode>
-        <App />
-    </React.StrictMode>,
-)
+ReactDOM.createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>)
